@@ -10,6 +10,7 @@
 #include "scene/RocketPad.h"
 #include "scene/HousesDistrict.h"
 #include "scene/KrustyKrab.h"
+#include "scene/JellyfishFields.h"
 
 const unsigned int WINDOW_WIDTH = 1280;
 const unsigned int WINDOW_HEIGHT = 720;
@@ -67,6 +68,7 @@ int main()
 	RocketPad rocketPad(-18.0f, -15.0f);
 	HousesDistrict housesDistrict;
 	KrustyKrab krustyKrab(14.0f, 8.0f, -20.0f);
+	JellyfishFields jellyfishFields(-25.0f, 18.0f);
 
 	bool rKeyWasPressed = false;
 	bool eKeyWasPressed = false;
@@ -120,6 +122,7 @@ int main()
 		rocketPad.Update(deltaTime);
 		housesDistrict.Update(deltaTime);
 		krustyKrab.Update(deltaTime);
+		jellyfishFields.Update(deltaTime);
 
 		glClearColor(0.05f, 0.25f, 0.35f, 1.0f);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -139,6 +142,7 @@ int main()
 		rocketPad.Draw(shaderProgram, camera);
 		housesDistrict.Draw(shaderProgram, camera);
 		krustyKrab.Draw(shaderProgram, camera);
+		jellyfishFields.Draw(shaderProgram, camera);
 
 		glfwSwapBuffers(window);
 		glfwPollEvents();
