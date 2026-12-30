@@ -8,6 +8,7 @@
 #include "Camera.h"
 #include "scene/Terrain.h"
 #include "scene/RocketPad.h"
+#include "scene/HousesDistrict.h"
 
 const unsigned int WINDOW_WIDTH = 1280;
 const unsigned int WINDOW_HEIGHT = 720;
@@ -63,7 +64,10 @@ int main()
 	Camera camera(WINDOW_WIDTH, WINDOW_HEIGHT, glm::vec3(0.0f, 6.0f, 22.0f));
 	Terrain terrain;
 	RocketPad rocketPad(-18.0f, -15.0f);
+	HousesDistrict housesDistrict;
+
 	bool rKeyWasPressed = false;
+	bool eKeyWasPressed = false;
 
 	glm::vec4 lightColor = glm::vec4(0.85f, 0.95f, 1.0f, 1.0f);
 	glm::vec3 lightPos = glm::vec3(20.0f, 50.0f, 20.0f);
@@ -95,7 +99,15 @@ int main()
 		}
 		rKeyWasPressed = rKeyPressed;
 
+		bool eKeyPressed = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS;
+		if (eKeyPressed && !eKeyWasPressed)
+		{
+			housesDistrict.ToggleDoor();
+		}
+		eKeyWasPressed = eKeyPressed;
+
 		rocketPad.Update(deltaTime);
+		housesDistrict.Update(deltaTime);
 
 		glClearColor(0.05f, 0.25f, 0.35f, 1.0f);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -113,6 +125,7 @@ int main()
 
 		terrain.Draw(shaderProgram, camera);
 		rocketPad.Draw(shaderProgram, camera);
+		housesDistrict.Draw(shaderProgram, camera);
 
 		glfwSwapBuffers(window);
 		glfwPollEvents();
