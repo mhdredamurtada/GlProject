@@ -6,6 +6,7 @@
 
 #include "shaderClass.h"
 #include "Camera.h"
+#include "Collision.h"
 #include "scene/Terrain.h"
 #include "scene/RocketPad.h"
 #include "scene/HousesDistrict.h"
@@ -72,6 +73,9 @@ int main()
 	JellyfishFields jellyfishFields(-25.0f, 18.0f);
 	Harbor harbor(22.0f, -22.0f);
 
+	Collision collision(58.0f, 1.0f);
+	collision.BuildSceneColliders();
+
 	bool rKeyWasPressed = false;
 	bool eKeyWasPressed = false;
 	bool kKeyWasPressed = false;
@@ -130,7 +134,9 @@ int main()
 		glClearColor(0.05f, 0.25f, 0.35f, 1.0f);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+		glm::vec3 prevCamPos = camera.Position;
 		camera.Inputs(window, deltaTime);
+		collision.ResolveCameraCollision(camera.Position, prevCamPos, 0.6f);
 		camera.updateMatrix(45.0f, 0.1f, 300.0f);
 
 		shaderProgram.Activate();
