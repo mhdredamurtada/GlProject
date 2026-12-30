@@ -7,6 +7,7 @@
 #include "shaderClass.h"
 #include "Camera.h"
 #include "scene/Terrain.h"
+#include "scene/RocketPad.h"
 
 const unsigned int WINDOW_WIDTH = 1280;
 const unsigned int WINDOW_HEIGHT = 720;
@@ -61,6 +62,8 @@ int main()
 	Shader shaderProgram("resources/shaders/default.vert", "resources/shaders/default.frag");
 	Camera camera(WINDOW_WIDTH, WINDOW_HEIGHT, glm::vec3(0.0f, 6.0f, 22.0f));
 	Terrain terrain;
+	RocketPad rocketPad(-18.0f, -15.0f);
+	bool rKeyWasPressed = false;
 
 	glm::vec4 lightColor = glm::vec4(0.85f, 0.95f, 1.0f, 1.0f);
 	glm::vec3 lightPos = glm::vec3(20.0f, 50.0f, 20.0f);
@@ -85,6 +88,15 @@ int main()
 			glfwSetWindowShouldClose(window, true);
 		}
 
+		bool rKeyPressed = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
+		if (rKeyPressed && !rKeyWasPressed)
+		{
+			rocketPad.ToggleLaunchOrReset();
+		}
+		rKeyWasPressed = rKeyPressed;
+
+		rocketPad.Update(deltaTime);
+
 		glClearColor(0.05f, 0.25f, 0.35f, 1.0f);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -100,6 +112,7 @@ int main()
 		);
 
 		terrain.Draw(shaderProgram, camera);
+		rocketPad.Draw(shaderProgram, camera);
 
 		glfwSwapBuffers(window);
 		glfwPollEvents();
