@@ -9,6 +9,7 @@ in vec2 fragUV;
 
 uniform sampler2D diffuse0;
 uniform int useTexture;
+uniform float objectAlpha;
 
 uniform vec4 lightColor;
 uniform vec3 lightPos;
@@ -40,5 +41,6 @@ void main()
 	float fogFactor = clamp(exp(-fogDensity * distanceToCam), 0.0, 1.0);
 
 	vec3 finalColor = mix(fogColor, litColor, fogFactor);
-	FragColor = vec4(finalColor, baseColor.a);
+	float alpha = (objectAlpha > 0.0) ? objectAlpha : 1.0;
+	FragColor = vec4(finalColor, baseColor.a * alpha);
 }

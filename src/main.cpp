@@ -9,6 +9,7 @@
 #include "scene/Terrain.h"
 #include "scene/RocketPad.h"
 #include "scene/HousesDistrict.h"
+#include "scene/KrustyKrab.h"
 
 const unsigned int WINDOW_WIDTH = 1280;
 const unsigned int WINDOW_HEIGHT = 720;
@@ -65,9 +66,11 @@ int main()
 	Terrain terrain;
 	RocketPad rocketPad(-18.0f, -15.0f);
 	HousesDistrict housesDistrict;
+	KrustyKrab krustyKrab(14.0f, 8.0f, -20.0f);
 
 	bool rKeyWasPressed = false;
 	bool eKeyWasPressed = false;
+	bool kKeyWasPressed = false;
 
 	glm::vec4 lightColor = glm::vec4(0.85f, 0.95f, 1.0f, 1.0f);
 	glm::vec3 lightPos = glm::vec3(20.0f, 50.0f, 20.0f);
@@ -78,6 +81,7 @@ int main()
 	glUniform3f(glGetUniformLocation(shaderProgram.ID, "lightPos"), lightPos.x, lightPos.y, lightPos.z);
 	glUniform3f(glGetUniformLocation(shaderProgram.ID, "fogColor"), fogColor.x, fogColor.y, fogColor.z);
 	glUniform1f(glGetUniformLocation(shaderProgram.ID, "fogDensity"), 0.012f);
+	glUniform1f(glGetUniformLocation(shaderProgram.ID, "objectAlpha"), 1.0f);
 
 	float lastFrame = static_cast<float>(glfwGetTime());
 
@@ -106,8 +110,16 @@ int main()
 		}
 		eKeyWasPressed = eKeyPressed;
 
+		bool kKeyPressed = glfwGetKey(window, GLFW_KEY_K) == GLFW_PRESS;
+		if (kKeyPressed && !kKeyWasPressed)
+		{
+			krustyKrab.ToggleDoors();
+		}
+		kKeyWasPressed = kKeyPressed;
+
 		rocketPad.Update(deltaTime);
 		housesDistrict.Update(deltaTime);
+		krustyKrab.Update(deltaTime);
 
 		glClearColor(0.05f, 0.25f, 0.35f, 1.0f);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -126,6 +138,7 @@ int main()
 		terrain.Draw(shaderProgram, camera);
 		rocketPad.Draw(shaderProgram, camera);
 		housesDistrict.Draw(shaderProgram, camera);
+		krustyKrab.Draw(shaderProgram, camera);
 
 		glfwSwapBuffers(window);
 		glfwPollEvents();
