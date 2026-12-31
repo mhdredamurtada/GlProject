@@ -5,13 +5,17 @@
 #include <cmath>
 #include <algorithm>
 
-HousesDistrict::HousesDistrict(glm::vec2 pineappleXZ, glm::vec2 rockXZ)
+HousesDistrict::HousesDistrict(
+	glm::vec2 pineappleXZ,
+	glm::vec2 rockXZ,
+	const HousesDistrictTextures& textures
+)
 	: pineapplePos(pineappleXZ.x, Terrain::getHeightAt(pineappleXZ.x, pineappleXZ.y), pineappleXZ.y),
 	  rockPos(rockXZ.x, Terrain::getHeightAt(rockXZ.x, rockXZ.y), rockXZ.y),
-	  pineappleWallPanel(ProceduralShapes::CreateBox(1.72f, 3.15f, 0.30f, glm::vec3(0.95f, 0.58f, 0.12f))),
-	  pineappleMidBody(ProceduralShapes::CreateCylinder(3.22f, 2.85f, 2.25f, 20, true, glm::vec3(0.95f, 0.58f, 0.12f))),
-	  pineappleTopBody(ProceduralShapes::CreateCylinder(2.85f, 1.55f, 1.75f, 20, true, glm::vec3(0.93f, 0.54f, 0.10f))),
-	  pineappleCrownCap(ProceduralShapes::CreateCylinder(1.55f, 0.55f, 0.55f, 16, true, glm::vec3(0.88f, 0.48f, 0.08f))),
+	  pineappleWallPanel(ProceduralShapes::CreateBox(1.72f, 3.15f, 0.30f, glm::vec3(0.95f, 0.58f, 0.12f), textures.pineapple)),
+	  pineappleMidBody(ProceduralShapes::CreateCylinder(3.22f, 2.85f, 2.25f, 20, true, glm::vec3(0.95f, 0.58f, 0.12f), textures.pineapple)),
+	  pineappleTopBody(ProceduralShapes::CreateCylinder(2.85f, 1.55f, 1.75f, 20, true, glm::vec3(0.93f, 0.54f, 0.10f), textures.pineapple)),
+	  pineappleCrownCap(ProceduralShapes::CreateCylinder(1.55f, 0.55f, 0.55f, 16, true, glm::vec3(0.88f, 0.48f, 0.08f), textures.pineapple)),
 	  pineappleLeaf(ProceduralShapes::CreateCone(0.46f, 2.35f, 10, true, glm::vec3(0.16f, 0.68f, 0.24f))),
 	  pineappleChimney(ProceduralShapes::CreateCylinder(0.28f, 1.45f, 14, true, glm::vec3(0.48f, 0.54f, 0.60f))),
 	  pineappleDoorFrameSide(ProceduralShapes::CreateBox(0.22f, 3.05f, 0.42f, glm::vec3(0.42f, 0.50f, 0.58f))),
@@ -31,13 +35,13 @@ HousesDistrict::HousesDistrict(glm::vec2 pineappleXZ, glm::vec2 rockXZ)
 	  lampBase(ProceduralShapes::CreateCylinder(0.14f, 0.30f, 12, true, glm::vec3(0.82f, 0.72f, 0.24f))),
 	  lampShade(ProceduralShapes::CreateCone(0.30f, 0.34f, 14, true, glm::vec3(0.98f, 0.88f, 0.48f))),
 	  stoolMesh(ProceduralShapes::CreateCylinder(0.28f, 0.52f, 14, true, glm::vec3(0.76f, 0.34f, 0.22f))),
-	  rockDome(ProceduralShapes::CreateSphere(3.15f, 24, 14, true, true, glm::vec3(0.46f, 0.32f, 0.24f))),
+	  rockDome(ProceduralShapes::CreateSphere(3.15f, 24, 14, true, true, glm::vec3(0.46f, 0.32f, 0.24f), textures.rock)),
 	  rockDoorstep(ProceduralShapes::CreateBox(1.40f, 0.12f, 0.90f, glm::vec3(0.56f, 0.54f, 0.48f))),
 	  antennaPole(ProceduralShapes::CreateCylinder(0.08f, 1.65f, 12, true, glm::vec3(0.78f, 0.66f, 0.22f))),
 	  antennaCrossbar(ProceduralShapes::CreateBox(1.25f, 0.09f, 0.09f, glm::vec3(0.78f, 0.66f, 0.22f))),
 	  antennaArrow(ProceduralShapes::CreateCone(0.16f, 0.38f, 10, true, glm::vec3(0.86f, 0.26f, 0.18f))),
-	  mainRoadSlab(ProceduralShapes::CreateBox(22.0f, 0.10f, 2.4f, glm::vec3(0.60f, 0.58f, 0.52f))),
-	  steppingStone(ProceduralShapes::CreateBox(1.25f, 0.10f, 0.72f, glm::vec3(0.64f, 0.62f, 0.56f))),
+	  mainRoadSlab(ProceduralShapes::CreateBox(22.0f, 0.10f, 2.4f, glm::vec3(0.60f, 0.58f, 0.52f), textures.road)),
+	  steppingStone(ProceduralShapes::CreateBox(1.25f, 0.10f, 0.72f, glm::vec3(0.64f, 0.62f, 0.56f), textures.road)),
 	  doorOpen(true),
 	  doorAngle(1.65f),
 	  vaneAngle(0.0f)

@@ -3,21 +3,54 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <cmath>
+#include <filesystem>
 #include <iostream>
+#include <vector>
 
 #include "shaderClass.h"
 #include "Camera.h"
 #include "Collision.h"
+#include "PathUtils.h"
+#include "Texture.h"
 #include "scene/Terrain.h"
 #include "scene/RocketPad.h"
 #include "scene/HousesDistrict.h"
 #include "scene/KrustyKrab.h"
 #include "scene/JellyfishFields.h"
 #include "scene/Harbor.h"
-#include <PathUtils.h> 
 
 const unsigned int WINDOW_WIDTH = 1280;
 const unsigned int WINDOW_HEIGHT = 720;
+
+namespace
+{
+	std::vector<Texture> LoadTextureIfAvailable(const std::string& relativePath, const char* texType)
+	{
+		std::vector<Texture> result;
+		std::string resolved = PathUtils::ResolveAssetPath(relativePath);
+		std::error_code ec;
+
+		if (!std::filesystem::exists(resolved, ec) || ec)
+		{
+			std::cerr << "[Texture Fallback] Missing texture: " << relativePath
+			          << " (resolved: " << resolved << ") -> keeping color fallback." << std::endl;
+			return result;
+		}
+
+		try
+		{
+			result.emplace_back(resolved.c_str(), texType, 0);
+		}
+		catch (const std::exception& ex)
+		{
+			std::cerr << "[Texture Fallback] Failed loading " << resolved
+			          << ": " << ex.what() << " -> keeping color fallback." << std::endl;
+			result.clear();
+		}
+
+		return result;
+	}
+}
 
 void framebufferSizeCallback(GLFWwindow* window, int width, int height)
 {
@@ -67,7 +100,6 @@ int main()
 	if (glfwRawMouseMotionSupported())
 		glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
 
-	// إخفاء مؤشر الماوس وقفل حركته منذ البداية مع إبقاء الحركة كما هي
 	glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
 	if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
@@ -82,20 +114,26 @@ int main()
 	glEnable(GL_DEPTH_TEST);
 	glDisable(GL_CULL_FACE);
 
-
 	std::string vertPath = PathUtils::ResolveAssetPath("resources/shaders/default.vert");
 	std::string fragPath = PathUtils::ResolveAssetPath("resources/shaders/default.frag");
 	Shader shaderProgram(vertPath.c_str(), fragPath.c_str());
-	
+
 	Camera camera(WINDOW_WIDTH, WINDOW_HEIGHT, glm::vec3(0.0f, 6.0f, 22.0f));
 	camera.cursorLocked = true;
 	camera.firstClick = true;
 	camera.hasLastMouse = false;
 	glfwSetWindowUserPointer(window, &camera);
 
-	Terrain terrain;
+	std::vector<Texture> sandTextures = LoadTextureIfAvailable("resources/textures/sand.jpeg", "diffuse");
+
+	HousesDistrictTextures houseTextures;
+	houseTextures.pineapple = LoadTextureIfAvailable("resources/textures/pineapple.jpeg", "diffuse");
+	houseTextures.rock = LoadTextureIfAvailable("resources/textures/rock.jpeg", "diffuse");
+	houseTextures.road = LoadTextureIfAvailable("resources/textures/road.jpeg", "diffuse");
+
+	Terrain terrain(120.0f, 120.0f, 120, 120, sandTextures);
 	RocketPad rocketPad(-18.0f, -15.0f);
-	HousesDistrict housesDistrict;
+	HousesDistrict housesDistrict(glm::vec2(4.5f, -10.0f), glm::vec2(-6.0f, -10.0f), houseTextures);
 	KrustyKrab krustyKrab(14.0f, 8.0f, -20.0f);
 	JellyfishFields jellyfishFields(-25.0f, 18.0f);
 	Harbor harbor(22.0f, -22.0f);
@@ -148,7 +186,6 @@ int main()
 		}
 		kKeyWasPressed = kKeyPressed;
 
-		// تحديث مسار التجول الشبيه بالمركبة (الوضع الثالث)
 		cruiseAngle += deltaTime * 0.22f;
 		const float cruiseRadiusX = 28.0f;
 		const float cruiseRadiusZ = 24.0f;
@@ -176,7 +213,6 @@ int main()
 		glm::vec3 prevCamPos = camera.Position;
 		camera.Inputs(window, deltaTime);
 
-		// في الوضع الثالث (DRIVER_SEAT) نُبقي الكاميرا على مسار المركبة دون إيقافها بتصادم الحر
 		if (camera.mode != DRIVER_SEAT)
 		{
 			collision.ResolveCameraCollision(camera.Position, prevCamPos, 0.6f);

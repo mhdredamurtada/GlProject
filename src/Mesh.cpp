@@ -15,21 +15,20 @@ Mesh::Mesh(std::vector <Vertex>& vertices, std::vector <GLuint>& indices, std::v
 	vao.LinkAttrib(vbo, 0, 3, GL_FLOAT, sizeof(Vertex), (void*)0);
 	vao.LinkAttrib(vbo, 1, 3, GL_FLOAT, sizeof(Vertex), (void*)(3 * sizeof(float)));
 	vao.LinkAttrib(vbo, 2, 3, GL_FLOAT, sizeof(Vertex), (void*)(6 * sizeof(float)));
-	vao.LinkAttrib(vbo , 3, 2, GL_FLOAT, sizeof(Vertex), (void*)(9 * sizeof(float)));
+	vao.LinkAttrib(vbo, 3, 2, GL_FLOAT, sizeof(Vertex), (void*)(9 * sizeof(float)));
 	// Unbind all to prevent accidentally modifying them
 	vao.Unbind();
 	vbo.Unbind();
 	ebo.Unbind();
 }
 
-
 void Mesh::Draw
 (
-	Shader& shader, 
+	Shader& shader,
 	Camera& camera,
 	glm::mat4 matrix,
-	glm::vec3 translation, 
-	glm::quat rotation, 
+	glm::vec3 translation,
+	glm::quat rotation,
 	glm::vec3 scale
 )
 {
@@ -40,6 +39,7 @@ void Mesh::Draw
 	// Keep track of how many of each type of textures we have
 	unsigned int numDiffuse = 0;
 	unsigned int numSpecular = 0;
+	bool hasDiffuseTexture = false;
 
 	for (unsigned int i = 0; i < textures.size(); i++)
 	{
@@ -48,6 +48,7 @@ void Mesh::Draw
 		if (type == "diffuse")
 		{
 			num = std::to_string(numDiffuse++);
+			hasDiffuseTexture = true;
 		}
 		else if (type == "specular")
 		{
@@ -56,6 +57,14 @@ void Mesh::Draw
 		textures[i].texUnit(shader, (type + num).c_str(), i);
 		textures[i].Bind();
 	}
+
+	// تفعيل/تعطيل الخامة في الشيدر بناءً على وجود diffuse فعلي للميش
+	GLint useTexLoc = glGetUniformLocation(shader.ID, "useTexture");
+	if (useTexLoc != -1)
+	{
+		glUniform1i(useTexLoc, hasDiffuseTexture ? 1 : 0);
+	}
+
 	// Take care of the camera Matrix
 	glUniform3f(glGetUniformLocation(shader.ID, "camPos"), camera.Position.x, camera.Position.y, camera.Position.z);
 	camera.Matrix(shader, "camMatrix");
@@ -77,5 +86,16 @@ void Mesh::Draw
 	glUniformMatrix4fv(glGetUniformLocation(shader.ID, "model"), 1, GL_FALSE, glm::value_ptr(matrix));
 
 	// Draw the actual mesh
-	glDrawElements(GL_TRIANGLES, indices.size(), GL_UNSIGNED_INT, 0);
+	glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_INT, 0);
+
+	// فك الربط وإعادة تعيين useTexture لتجنب تسرب خامة سابقة
+	for (unsigned int i = 0; i < textures.size(); i++)
+	{
+		textures[i].Unbind();
+	}
+	if (useTexLoc != -1)
+	{
+		glUniform1i(useTexLoc, 0);
+	}
+	vao.Unbind();
 }
