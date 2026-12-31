@@ -28,7 +28,12 @@ public:
     glm::mat4 cameraMatrix = glm::mat4(1.0f);
 
     bool firstClick = true;
-    bool cursorLocked = true; // True = FPS locked cursor, False = normal cursor
+    bool cursorLocked = true; // True = FPS locked/hidden cursor, False = normal cursor
+
+    double lastMouseX = 0.0;
+    double lastMouseY = 0.0;
+    bool hasLastMouse = false;
+    bool escWasPressed = false;
 
     int width;
     int height;
@@ -37,7 +42,7 @@ public:
     float speed = 10.0f;
     float verticalSpeed = 10.0f;
     float sprintSpeed = 20.0f;
-    float sensitivity = 100.0f;
+    float sensitivity = 0.15f;
 
     // Current mode (switch with keys 1, 2, 3)
     CameraMode mode = FREE_ROAM;

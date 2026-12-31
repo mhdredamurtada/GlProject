@@ -1,4 +1,6 @@
 #include "Camera.h"
+#include <cmath>
+#include <glm/gtc/type_ptr.hpp>
 
 Camera::Camera(int width, int height, glm::vec3 position)
 {
@@ -13,7 +15,8 @@ void Camera::updateMatrix(float FOVdeg, float nearPlane, float farPlane)
     glm::mat4 projection = glm::mat4(1.0f);
 
     view = glm::lookAt(Position, Position + Orientation, Up);
-    projection = glm::perspective(glm::radians(FOVdeg), (float)width / height, nearPlane, farPlane);
+    float aspect = (height > 0) ? (static_cast<float>(width) / static_cast<float>(height)) : (16.0f / 9.0f);
+    projection = glm::perspective(glm::radians(FOVdeg), aspect, nearPlane, farPlane);
 
     cameraMatrix = projection * view;
 }
@@ -35,7 +38,8 @@ void Camera::ProcessScroll(float yOffset)
 void Camera::setDriverSeat(glm::vec3 pos, glm::vec3 forward)
 {
     seatPos = pos;
-    seatForward = glm::normalize(forward);
+    if (glm::length(forward) > 0.0001f)
+        seatForward = glm::normalize(forward);
 }
 
 void Camera::Inputs(GLFWwindow* window, float deltaTime)
@@ -47,25 +51,64 @@ void Camera::Inputs(GLFWwindow* window, float deltaTime)
         mode = ORBIT;
     else if (glfwGetKey(window, GLFW_KEY_3) == GLFW_PRESS)
     {
-        mode = DRIVER_SEAT;
-        driverYawOffset = 0.0f;
-        driverPitchOffset = 0.0f;
+        if (mode != DRIVER_SEAT)
+        {
+            mode = DRIVER_SEAT;
+            driverYawOffset = 0.0f;
+            driverPitchOffset = 0.0f;
+        }
     }
 
-    // --- Cursor lock toggle ---
-    // Pressing ESC unlocks the cursor; clicking inside the window re-locks it
-    if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
+    // --- Cursor lock toggle (ESC unlocks cursor; left click hides & locks it again) ---
+    bool escPressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
+    if (escPressed && !escWasPressed)
     {
-        cursorLocked = false;
-        firstClick = true;
-        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+        if (cursorLocked)
+        {
+            cursorLocked = false;
+            hasLastMouse = false;
+            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+        }
+        else
+        {
+            glfwSetWindowShouldClose(window, true);
+        }
     }
+    escWasPressed = escPressed;
+
     if (!cursorLocked && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
     {
         cursorLocked = true;
         firstClick = true;
+        hasLastMouse = false;
         glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
     }
+
+    auto readMouseDelta = [&](double& dx, double& dy) -> bool {
+        double mouseX, mouseY;
+        glfwGetCursorPos(window, &mouseX, &mouseY);
+
+        if (firstClick || !hasLastMouse)
+        {
+            lastMouseX = mouseX;
+            lastMouseY = mouseY;
+            firstClick = false;
+            hasLastMouse = true;
+            dx = 0.0;
+            dy = 0.0;
+            return false;
+        }
+
+        dx = mouseX - lastMouseX;
+        dy = mouseY - lastMouseY;
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
+
+        if (std::abs(dx) > 400.0 || std::abs(dy) > 400.0)
+            return false;
+
+        return true;
+    };
 
     // =========================================================
     // MODE 1: FREE ROAM (Horizontal XZ WASD + Vertical Space/Ctrl)
@@ -78,7 +121,6 @@ void Camera::Inputs(GLFWwindow* window, float deltaTime)
         float moveStep = currentSpeed * deltaTime;
         float vertStep = verticalSpeed * deltaTime;
 
-        // Flatten Orientation onto the XZ plane so looking down never pushes into the sand
         glm::vec3 flatForward(Orientation.x, 0.0f, Orientation.z);
         if (glm::length(flatForward) > 0.0001f)
             flatForward = glm::normalize(flatForward);
@@ -98,7 +140,6 @@ void Camera::Inputs(GLFWwindow* window, float deltaTime)
         if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
             nextPos += moveStep * flatRight;
 
-        // Vertical swimming/flying (independent of look angle)
         if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS)
             nextPos += vertStep * Up;
         if (glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS)
@@ -109,24 +150,22 @@ void Camera::Inputs(GLFWwindow* window, float deltaTime)
 
         if (cursorLocked)
         {
-            if (firstClick)
+            double dx, dy;
+            if (readMouseDelta(dx, dy))
             {
-                glfwSetCursorPos(window, width / 2.0, height / 2.0);
-                firstClick = false;
+                float rotX = sensitivity * static_cast<float>(dy);
+                float rotY = sensitivity * static_cast<float>(dx);
+
+                glm::vec3 newOrientation = glm::rotate(
+                    Orientation,
+                    glm::radians(-rotX),
+                    glm::normalize(glm::cross(Orientation, Up))
+                );
+                if (std::abs(glm::angle(newOrientation, Up) - glm::radians(90.0f)) <= glm::radians(85.0f))
+                    Orientation = newOrientation;
+
+                Orientation = glm::rotate(Orientation, glm::radians(-rotY), Up);
             }
-
-            double mouseX, mouseY;
-            glfwGetCursorPos(window, &mouseX, &mouseY);
-
-            float rotX = sensitivity * (float)(mouseY - (height / 2.0)) / height;
-            float rotY = sensitivity * (float)(mouseX - (width / 2.0)) / width;
-
-            glm::vec3 newOrientation = glm::rotate(Orientation, glm::radians(-rotX), glm::normalize(glm::cross(Orientation, Up)));
-            if (abs(glm::angle(newOrientation, Up) - glm::radians(90.0f)) <= glm::radians(85.0f))
-                Orientation = newOrientation;
-
-            Orientation = glm::rotate(Orientation, glm::radians(-rotY), Up);
-            glfwSetCursorPos(window, width / 2.0, height / 2.0);
         }
     }
 
@@ -142,20 +181,13 @@ void Camera::Inputs(GLFWwindow* window, float deltaTime)
 
         if (cursorLocked)
         {
-            if (firstClick)
+            double dx, dy;
+            if (readMouseDelta(dx, dy))
             {
-                glfwSetCursorPos(window, width / 2.0, height / 2.0);
-                firstClick = false;
+                orbitYaw   += sensitivity * static_cast<float>(dx);
+                orbitPitch += sensitivity * static_cast<float>(dy);
+                orbitPitch  = glm::clamp(orbitPitch, -10.0f, 85.0f);
             }
-
-            double mouseX, mouseY;
-            glfwGetCursorPos(window, &mouseX, &mouseY);
-
-            orbitYaw   += sensitivity * (float)(mouseX - (width / 2.0)) / width;
-            orbitPitch += sensitivity * (float)(mouseY - (height / 2.0)) / height;
-            orbitPitch  = glm::clamp(orbitPitch, -10.0f, 85.0f);
-
-            glfwSetCursorPos(window, width / 2.0, height / 2.0);
         }
 
         float yawRad   = glm::radians(orbitYaw);
@@ -177,21 +209,14 @@ void Camera::Inputs(GLFWwindow* window, float deltaTime)
     {
         if (cursorLocked)
         {
-            if (firstClick)
+            double dx, dy;
+            if (readMouseDelta(dx, dy))
             {
-                glfwSetCursorPos(window, width / 2.0, height / 2.0);
-                firstClick = false;
+                driverYawOffset   -= sensitivity * static_cast<float>(dx);
+                driverPitchOffset -= sensitivity * static_cast<float>(dy);
+                driverYawOffset    = glm::clamp(driverYawOffset, -60.0f, 60.0f);
+                driverPitchOffset  = glm::clamp(driverPitchOffset, -35.0f, 35.0f);
             }
-
-            double mouseX, mouseY;
-            glfwGetCursorPos(window, &mouseX, &mouseY);
-
-            driverYawOffset   -= sensitivity * (float)(mouseX - (width / 2.0)) / width;
-            driverPitchOffset -= sensitivity * (float)(mouseY - (height / 2.0)) / height;
-            driverYawOffset    = glm::clamp(driverYawOffset, -60.0f, 60.0f);
-            driverPitchOffset  = glm::clamp(driverPitchOffset, -35.0f, 35.0f);
-
-            glfwSetCursorPos(window, width / 2.0, height / 2.0);
         }
 
         Position = seatPos;

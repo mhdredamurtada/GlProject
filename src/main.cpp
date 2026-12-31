@@ -2,6 +2,7 @@
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <cmath>
 #include <iostream>
 
 #include "shaderClass.h"
@@ -13,13 +14,24 @@
 #include "scene/KrustyKrab.h"
 #include "scene/JellyfishFields.h"
 #include "scene/Harbor.h"
+#include <PathUtils.h> 
 
 const unsigned int WINDOW_WIDTH = 1280;
 const unsigned int WINDOW_HEIGHT = 720;
 
 void framebufferSizeCallback(GLFWwindow* window, int width, int height)
 {
+	if (width <= 0 || height <= 0)
+		return;
+
 	glViewport(0, 0, width, height);
+
+	Camera* cam = static_cast<Camera*>(glfwGetWindowUserPointer(window));
+	if (cam != nullptr)
+	{
+		cam->width = width;
+		cam->height = height;
+	}
 }
 
 int main()
@@ -52,6 +64,12 @@ int main()
 	glfwMakeContextCurrent(window);
 	glfwSetFramebufferSizeCallback(window, framebufferSizeCallback);
 
+	if (glfwRawMouseMotionSupported())
+		glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+
+	// إخفاء مؤشر الماوس وقفل حركته منذ البداية مع إبقاء الحركة كما هي
+	glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+
 	if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
 	{
 		std::cerr << "Failed to initialize GLAD" << std::endl;
@@ -64,8 +82,17 @@ int main()
 	glEnable(GL_DEPTH_TEST);
 	glDisable(GL_CULL_FACE);
 
-	Shader shaderProgram("resources/shaders/default.vert", "resources/shaders/default.frag");
+
+	std::string vertPath = PathUtils::ResolveAssetPath("resources/shaders/default.vert");
+	std::string fragPath = PathUtils::ResolveAssetPath("resources/shaders/default.frag");
+	Shader shaderProgram(vertPath.c_str(), fragPath.c_str());
+	
 	Camera camera(WINDOW_WIDTH, WINDOW_HEIGHT, glm::vec3(0.0f, 6.0f, 22.0f));
+	camera.cursorLocked = true;
+	camera.firstClick = true;
+	camera.hasLastMouse = false;
+	glfwSetWindowUserPointer(window, &camera);
+
 	Terrain terrain;
 	RocketPad rocketPad(-18.0f, -15.0f);
 	HousesDistrict housesDistrict;
@@ -92,17 +119,13 @@ int main()
 	glUniform1f(glGetUniformLocation(shaderProgram.ID, "objectAlpha"), 1.0f);
 
 	float lastFrame = static_cast<float>(glfwGetTime());
+	float cruiseAngle = 0.0f;
 
 	while (!glfwWindowShouldClose(window))
 	{
 		float currentFrame = static_cast<float>(glfwGetTime());
 		float deltaTime = currentFrame - lastFrame;
 		lastFrame = currentFrame;
-
-		if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
-		{
-			glfwSetWindowShouldClose(window, true);
-		}
 
 		bool rKeyPressed = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
 		if (rKeyPressed && !rKeyWasPressed)
@@ -125,6 +148,22 @@ int main()
 		}
 		kKeyWasPressed = kKeyPressed;
 
+		// تحديث مسار التجول الشبيه بالمركبة (الوضع الثالث)
+		cruiseAngle += deltaTime * 0.22f;
+		const float cruiseRadiusX = 28.0f;
+		const float cruiseRadiusZ = 24.0f;
+		glm::vec3 cruisePos(
+			std::cos(cruiseAngle) * cruiseRadiusX,
+			7.5f + std::sin(cruiseAngle * 2.0f) * 1.2f,
+			std::sin(cruiseAngle) * cruiseRadiusZ
+		);
+		glm::vec3 cruiseTangent(
+			-std::sin(cruiseAngle) * cruiseRadiusX,
+			0.0f,
+			std::cos(cruiseAngle) * cruiseRadiusZ
+		);
+		camera.setDriverSeat(cruisePos, cruiseTangent);
+
 		rocketPad.Update(deltaTime);
 		housesDistrict.Update(deltaTime);
 		krustyKrab.Update(deltaTime);
@@ -136,7 +175,13 @@ int main()
 
 		glm::vec3 prevCamPos = camera.Position;
 		camera.Inputs(window, deltaTime);
-		collision.ResolveCameraCollision(camera.Position, prevCamPos, 0.6f);
+
+		// في الوضع الثالث (DRIVER_SEAT) نُبقي الكاميرا على مسار المركبة دون إيقافها بتصادم الحر
+		if (camera.mode != DRIVER_SEAT)
+		{
+			collision.ResolveCameraCollision(camera.Position, prevCamPos, 0.6f);
+		}
+
 		camera.updateMatrix(45.0f, 0.1f, 300.0f);
 
 		shaderProgram.Activate();
